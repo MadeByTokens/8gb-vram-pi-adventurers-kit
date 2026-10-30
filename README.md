@@ -1,5 +1,9 @@
 # pi-extensions — empowering local Gemma4
 
+> Split out of [gemma4-26B-only-8B-VRAM](https://github.com/ricardodeazambuja/gemma4-26B-only-8B-VRAM) with its
+> history. Reviewed against pi 1.4.0 (2026-10-30): all 17 extensions load and their tests pass;
+> a live agent turn on 1.4.0 hasn't been tried yet. Run `npm install`, then `./install.sh --relink`.
+
 A set of [pi](https://github.com/badlogic/pi-mono) extensions whose single purpose is
 to get the most out of **Gemma 4 26B-A4B QAT 4-bit running locally on a custom
 llama.cpp build**, with a ~120k context window, fully offline. The motivation is
@@ -40,7 +44,7 @@ laptop. Each extension's README notes which it leans on.
 
 Per-extension design notes — the *why/how/results* for each — live in each
 extension's own `README.md` (linked below). The engineering rationale for the set as
-a whole is in [`docs/TECHNICAL.md` §15](../docs/TECHNICAL.md#15-the-harness-layer-pi-extensions).
+a whole is in [`docs/TECHNICAL.md` §15](https://github.com/ricardodeazambuja/gemma4-26B-only-8B-VRAM/blob/main/docs/TECHNICAL.md#15-the-harness-layer-pi-extensions).
 
 ## Extensions
 
@@ -84,7 +88,7 @@ partly outside the extensions:
   0.25 GB QAT draft head, lossless. Gain is regime-dependent: **+15–30 % at greedy/coding
   temperature, within measurement noise at temp 1.0**. `p_min` must stay 0 (positive values
   degenerate the output); EAGLE3 does **not** work on this build. Full study:
-  [`docs/mtp-benchmark.md`](../docs/mtp-benchmark.md).
+  [`docs/mtp-benchmark.md`](https://github.com/ricardodeazambuja/gemma4-26B-only-8B-VRAM/blob/main/docs/mtp-benchmark.md).
 - **Constrained tool calls** — open: check whether the custom llama.cpp build exposes
   GBNF / JSON-schema enforcement for tool calls, and if so wire pi to it.
 

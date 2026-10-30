@@ -72,7 +72,7 @@ A flat loop coaches cycle 1 and cycle 19 identically, and then cuts the work off
 instead **anneals** the nudge over its own counter (`cycle / max_cycles`), like a good teacher who
 also respects the clock — generous and exploratory early, increasingly directive late, and at the end
 *insisting you land your best verified answer* rather than yanking the work away. Full rationale:
-[`docs/goal-annealing-prd.md`](../../docs/goal-annealing-prd.md).
+[`docs/goal-annealing-prd.md`](https://github.com/ricardodeazambuja/gemma4-26B-only-8B-VRAM/blob/main/docs/goal-annealing-prd.md).
 
 **Four phases**, chosen by *reserved cycle counts* (not raw temperature), so the arc stays sane at any
 budget — always ≥1 explore when the budget allows, the last cycle is **always** decide, and
