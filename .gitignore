@@ -2,3 +2,10 @@ node_modules/
 *.log
 __pycache__/
 *.pyc
+
+# Assistant and tool state (never commit)
+.claude/
+CLAUDE.md
+CLAUDE.local.md
+.playwright-mcp/
+MEMORY.md
