@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/header.jpg" alt="8 GB VRAM pi Adventurer's Kit: survival gear for small local models. An adventurer's tool roll with a glowing 8 GB graphics card at its center, wired to a magnifying glass, map, compass, checklist and other tools." width="100%">
+</p>
+
 # 8 GB VRAM pi Adventurer's Kit
 
 *Survival gear for small local models in the [pi](https://github.com/earendil-works/pi) coding agent.*
