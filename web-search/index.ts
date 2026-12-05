@@ -106,7 +106,9 @@ function launch(display: string | null, headless: boolean): Promise<BrowserConte
   });
 }
 
-const isGoogleHost = (h: string) => /(^|\.)google\.[a-z.]+$/.test(h);
+// Exactly google.<country TLD> or www.google.<...>: a loose pattern would also accept
+// hosts like google.attacker.com as Google redirects.
+const isGoogleHost = (h: string) => /^(www\.)?google\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/.test(h);
 
 // Google's result links point at Google: /url?q=<real URL> (older) or /goto?url=<opaque>
 // (2026). /goto usually answers a plain request with a 302 to the real URL; when it serves
@@ -122,7 +124,7 @@ async function resolveRedirect(context: BrowserContext, page: Page, link: string
   try {
     const res = await context.request.get(link, { maxRedirects: 0, timeout: 10000 });
     const loc = res.headers()["location"];
-    if (loc?.startsWith("http")) return loc;
+    if (loc && /^https?:\/\//.test(loc)) return loc;
   } catch { /* try the page */ }
 
   let target: string | null = null;
@@ -202,7 +204,7 @@ export default async function (pi: ExtensionAPI) {
               // Google's own links are skipped, except its result redirects:
               // /goto?url=<opaque> (since 2026) and the older /url?q=<real URL>.
               const u = new URL(a.href);
-              const isGoogle = /(^|\.)google\.[a-z.]+$/.test(u.hostname);
+              const isGoogle = /^(www\.)?google\.(com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/.test(u.hostname);
               if (isGoogle && u.pathname !== "/goto" && u.pathname !== "/url") continue;
               if (seen.has(a.href)) continue;
               seen.add(a.href);
