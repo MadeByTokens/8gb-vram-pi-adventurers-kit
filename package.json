@@ -1,11 +1,12 @@
 {
   "name": "pi-extensions",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "description": "pi extensions that get the most out of small local models (small context, fully offline)",
   "type": "module",
   "dependencies": {
-    "@earendil-works/pi-coding-agent": "1.4.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
     "typebox": "1.4.3",
     "playwright": "1.60.0"
   }

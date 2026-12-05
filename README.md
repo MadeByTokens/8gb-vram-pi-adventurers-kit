@@ -1,8 +1,8 @@
 # pi-extensions — empowering local Gemma4
 
 > Split out of [gemma4-26B-only-8B-VRAM](https://github.com/ricardodeazambuja/gemma4-26B-only-8B-VRAM) with its
-> history. Reviewed against pi 1.4.0 (2026-10-30): all 17 extensions load and their tests pass;
-> a live agent turn on 1.4.0 hasn't been tried yet. Run `npm install`, then `./install.sh --relink`.
+> history. Tested against pi 1.8.0 (2026-12-04): all 17 extensions load and their tests pass, and
+> `web-search` has been used in live agent turns on 1.8.0. Run `npm install`, then `./install.sh --relink`.
 
 A set of [pi](https://github.com/badlogic/pi-mono) extensions whose single purpose is
 to get the most out of **Gemma 4 26B-A4B QAT 4-bit running locally on a custom
@@ -53,7 +53,7 @@ for the full write-up; test counts are the standalone `test.mjs` assertions.
 
 | Extension | What it does | Tests |
 |-----------|--------------|------:|
-| [`web-search`](web-search/) | Google search through Chrome on an invisible display; `/web-search-unblock` when Google asks for its human check | live |
+| [`web-search`](web-search/) | Google search through Chrome on an invisible display; `/web-search-unblock` when Google asks for its human check | 48 |
 | [`fetch-page`](fetch-page/) | Readable-text page fetcher — closes the search→read loop | 23 |
 | [`verified-edits`](verified-edits/) | Auto-runs the cheapest checker after every edit; appends errors in-band | 11 |
 | [`symbols`](symbols/) | `get_symbols`/`find_symbol` outlines instead of whole-file reads | 30 |
@@ -71,8 +71,9 @@ for the full write-up; test counts are the standalone `test.mjs` assertions.
 | [`thinking-router`](thinking-router/) | Routes the per-turn thinking budget by input difficulty (engine-level energy lever) | 14 |
 | [`advisor`](advisor/) | On-demand review by a stronger external agent that sees the whole session | 45 |
 
-All complete and green via **`./run-tests.sh` — 524 checks** (the per-extension counts above
-sum to 505; the rest are install-flow checks, and `web-search` uses a live test). `goal` is the only
+All complete and green via **`./run-tests.sh` — 566 checks** (the per-extension counts above
+sum to 553; the other 13 are install-flow checks). `web-search`'s tests are offline; its live
+check against Google is `web-search/test-final.mjs`. `goal` is the only
 one that *drives* the agent (`sendUserMessage` from `agent_end`) — validate that
 re-engagement in a real pi run before relying on unattended loops.
 
@@ -164,3 +165,7 @@ real extension code with no build step:
 node --experimental-strip-types <ext>/test.mjs
 ./run-tests.sh        # runs every extension's test
 ```
+
+## License
+
+[MIT](LICENSE).
