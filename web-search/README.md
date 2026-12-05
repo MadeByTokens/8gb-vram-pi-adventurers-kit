@@ -2,7 +2,7 @@
 
 Registers a `web_search` tool so the local model can pull **current/factual info**
 it doesn't carry. A 26B model has a thin long tail; without search it confidently
-answers from stale recollection. Drives a headless Chromium (Playwright) through a
+answers from stale recollection. Drives Chrome (Playwright) through a
 real Google search and returns the top 5 organic results as title / link / snippet.
 Pairs with [`fetch-page`](../fetch-page/) to close the **search → read** loop.
 
@@ -17,16 +17,27 @@ before the slice.
 
 ## How it works
 
-Every call launches a headless Chromium, runs one Google query, and closes the
-browser (no persistent session). Two problems dominate, and the code targets each:
+Every call starts the installed Google Chrome (Playwright's own Chromium if there is
+none), runs one Google query, and closes it. Three problems dominate:
 
-- **Not getting flagged as a bot.** Google blocks obvious automation. So: launch with
-  `--disable-blink-features=AutomationControlled`, hide `navigator.webdriver` via an
-  init script, set an `en-US` locale and a 1366×768 viewport, and build the User-Agent
-  from the bundled Chromium's own `browser.version()` **minus the "Headless" marker**
-  (a stale hardcoded UA is itself a tell). If Google still serves its `/sorry/`
-  interstitial, the tool returns a clear error ("blocked … try again later", `isError`)
-  instead of garbage — a teaching error (rule R2), not a crash.
+- **Not getting flagged as a bot.** What decides it is the profile, not the browser
+  flags: a fresh profile gets Google's "unusual traffic" page even with a visible window
+  and a real GPU, while a profile that has passed Google's human check once gets results
+  even on a virtual display (tested 2026-12-04). So every search uses one saved profile,
+  `~/.cache/pi-web-search`, with no unusual flags, and searches are queued because Chrome
+  allows one process per profile.
+- **Not bothering the user.** Chrome runs headed but on a private Xvfb display, so no
+  window appears and nothing takes focus (headless if Xvfb is missing). Nothing is left
+  running: the browser closes on success, error or Esc (at once, not after the 30 s page
+  timeout); Xvfb runs in its own process group, which is killed afterwards; and a
+  watchdog kills Xvfb within ~1 s if pi itself dies, even with `kill -9`.
+- **Getting blocked anyway.** If Google shows its check (`/sorry/`, a captcha, a consent
+  page), the tool says so, tells the model to ask the user to run
+  **`/web-search-unblock`**, and saves the flag in `~/.cache/pi-web-search-blocked.json`.
+  While flagged, searches answer at once without touching Google, with one retry an hour.
+  `/web-search-unblock` opens the same profile in a visible Chrome window; once Google
+  shows results (after you solve its check), it clears the flag and closes itself.
+  Confirmed 2026-12-04: after one unblock, invisible searches got results again.
 - **Surviving Google's churning HTML.** Class names change constantly, so extraction
   anchors on the **stable structure**: every organic result is an `<h3>` tied to a
   link. For each `<h3>` it finds the associated `http` anchor (skipping `google.com`
@@ -35,11 +46,17 @@ browser (no persistent session). Two problems dominate, and the code targets eac
 
 ## Caveats
 
-- **Requires Playwright + a Chromium download** (`npx playwright install chromium`),
-  installed once by the set's [`setup.sh`](../setup.sh) / `npm install`.
+- **Requires Playwright + a browser.** It uses the installed Google Chrome
+  (`/opt/google/chrome/chrome`). Without it, it falls back to Playwright's Chromium,
+  whose build must match the pinned Playwright version: run
+  `npx playwright install chromium` from this repo after changing that version (a
+  mismatch was why searches failed outright before 2026-12-04).
+- **Requires Xvfb** to stay invisible (`apt install xvfb`); without it Chrome runs
+  headless, which Google flags more readily.
 - **Scrapes live Google HTML.** A big layout change can degrade snippets; the
-  structural `<h3>` anchoring is what keeps it from breaking outright. Bot-detection
-  can still trip on unusual traffic — surfaced as the explicit error above.
+  structural `<h3>` anchoring is what keeps it from breaking outright.
+- **The human check comes back** now and then (how long Google honours it is unknown):
+  run `/web-search-unblock` again.
 - **Top 5, no pagination.** It's a "what's out there" probe; hand a promising URL to
   `fetch-page` for the full readable text.
 
@@ -49,6 +66,5 @@ browser (no persistent session). Two problems dominate, and the code targets eac
 node --experimental-strip-types web-search/test-final.mjs "your query"
 ```
 
-`test-final.mjs` mirrors `execute()` exactly for standalone verification: it prints
-the result `count` and the formatted results, and exits non-zero printing `BLOCKED`
-if Google serves the bot page. Live-verified against Google and Wikipedia.
+`test-final.mjs` loads `index.ts` and runs the real tool once: it prints the result
+`count` and the results, or `BLOCKED` with exit code 2 if Google wants its check.

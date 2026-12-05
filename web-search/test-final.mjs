@@ -1,62 +1,16 @@
-// Mirrors index.ts execute() exactly, for standalone verification.
-import { chromium } from "playwright";
+// Runs the real web_search tool from index.ts once, outside pi.
+// Usage: node --experimental-strip-types web-search/test-final.mjs "your query"
+// Prints the results; exits 2 printing BLOCKED if Google asks for its human check.
+import ext from "./index.ts";
 
-const query = process.argv[2] || "playwright browser automation";
-
-const browser = await chromium.launch({
-  headless: true,
-  args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-blink-features=AutomationControlled"],
-});
-
-try {
-  const version = browser.version();
-  const userAgent = `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${version} Safari/537.36`;
-
-  const context = await browser.newContext({ userAgent, locale: "en-US", viewport: { width: 1366, height: 768 } });
-  const page = await context.newPage();
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "webdriver", { get: () => undefined });
-  });
-
-  await page.goto(`https://www.google.com/search?q=${encodeURIComponent(query)}&hl=en`, {
-    waitUntil: "domcontentloaded",
-    timeout: 30000,
-  });
-
-  if (page.url().includes("/sorry/")) {
-    console.log("BLOCKED by Google bot detection");
-    process.exit(1);
-  }
-
-  const results = await page.evaluate(() => {
-    const seen = new Set();
-    const out = [];
-    for (const h3 of Array.from(document.querySelectorAll("h3"))) {
-      const a = h3.closest("a") || h3.querySelector("a") || h3.parentElement?.closest("a");
-      if (!a || !a.href || !a.href.startsWith("http")) continue;
-      if (a.href.includes("google.com")) continue;
-      if (seen.has(a.href)) continue;
-      seen.add(a.href);
-
-      let snippet = "";
-      let el = a.parentElement;
-      for (let i = 0; i < 8 && el; i++, el = el.parentElement) {
-        if (el.querySelectorAll("h3").length > 1) break;
-        const clamp = el.querySelector('div[style*="-webkit-line-clamp"], div[data-sncf]');
-        if (clamp) {
-          snippet = clamp.textContent || "";
-          break;
-        }
-      }
-
-      out.push({ title: h3.textContent || "", link: a.href, snippet });
-    }
-    return out;
-  });
-
-  const formattedResults = results.slice(0, 5).map((r) => `${r.title}\n${r.link}\n${r.snippet}\n`).join("\n---\n");
-  console.log("count:", results.length);
-  console.log(formattedResults || "No results found.");
-} finally {
-  await browser.close();
+let tool;
+await ext({ registerTool: (t) => (tool = t), registerCommand() {}, on() {} });
+const ctx = { ui: { notify: (m) => console.error(`[notify] ${m}`) } };
+const r = await tool.execute("test", { query: process.argv[2] || "llama.cpp github" }, undefined, undefined, ctx);
+const text = r.content[0].text;
+if (r.isError && text.includes("blocked")) {
+  console.log(`BLOCKED: ${text}`);
+  process.exit(2);
 }
+console.log(`count: ${r.details?.count ?? 0}\n\n${text}`);
+process.exit(r.isError ? 1 : 0);

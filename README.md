@@ -53,7 +53,7 @@ for the full write-up; test counts are the standalone `test.mjs` assertions.
 
 | Extension | What it does | Tests |
 |-----------|--------------|------:|
-| [`web-search`](web-search/) | Google search via stealth Playwright (bot-detection bypass) | live |
+| [`web-search`](web-search/) | Google search through Chrome on an invisible display; `/web-search-unblock` when Google asks for its human check | live |
 | [`fetch-page`](fetch-page/) | Readable-text page fetcher — closes the search→read loop | 23 |
 | [`verified-edits`](verified-edits/) | Auto-runs the cheapest checker after every edit; appends errors in-band | 11 |
 | [`symbols`](symbols/) | `get_symbols`/`find_symbol` outlines instead of whole-file reads | 30 |
