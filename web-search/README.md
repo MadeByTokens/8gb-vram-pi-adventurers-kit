@@ -71,8 +71,17 @@ none), runs one Google query, and closes it. Three problems dominate:
 ## Test
 
 ```bash
-node --experimental-strip-types web-search/test-final.mjs "your query"
+node --experimental-strip-types web-search/test.mjs                 # offline, 48 checks
+node --experimental-strip-types web-search/test-final.mjs "a query" # live, against Google
 ```
 
-`test-final.mjs` loads `index.ts` and runs the real tool once: it prints the result
-`count` and the results, or `BLOCKED` with exit code 2 if Google wants its check.
+`test.mjs` never contacts Google: fake pages are served with Playwright's `page.route`. It
+covers the Google host check (lookalikes like `google.attacker.com` rejected), the block flag,
+the one-Chrome-at-a-time queue, block detection (`/sorry/`, consent page, captcha, "unusual
+traffic" text), result extraction on a 2026-style page (`/goto`, `/url?q=`, direct links;
+Google's own links, linkless headings and duplicates skipped), redirect resolution including
+the "Verifying your request" tab path and its fallback, Xvfb start/stop, and the tool's flagged
+fast path. The helpers it tests live in `core.ts`; `index.ts` holds the tool and the command.
+
+`test-final.mjs` runs the real tool once: it prints the result `count` and the results, or
+`BLOCKED` with exit code 2 if Google wants its check.
