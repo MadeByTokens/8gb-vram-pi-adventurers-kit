@@ -37,13 +37,13 @@ What you get after a reload:
 | Kind | Name | Use it to |
 |------|------|-----------|
 | tool | `web_search(query)` | get current facts; top 5 Google results. If it reports a block, ask the user to run `/web-search-unblock` |
-| tool | `fetch_page(url, offset)` | read a result as text, 50 lines a page; call again with the given `offset` |
+| tool | `fetch_page(url, offset)` | read a result as text, 50 lines a page; call again with the given `offset`. If it reports a captcha, ask the user to run `/fetch-page-unblock <url>` |
 | tool | `get_symbols(path)`, `find_symbol(name)` | outline a file / locate a definition instead of reading whole files |
 | tool | `plan_set`, `plan_check`, `plan_show` | keep a step checklist that survives compaction |
 | tool | `remember`, `recall`, `forget` | store and search notes across sessions (recall is also automatic) |
 | tool | `goal_set`, `goal_status`, `goal_done`, `goal_conclude` | work toward a goal with a shell check `done_when`; `/goal` starts it for the user |
 | tool | `advisor` | ask a stronger external agent to review the session (needs configuring, see [`advisor/`](advisor/)) |
-| command | `/goal`, `/pipe`, `/stats`, `/tools`, `/web-search-unblock` | user-typed; see each extension's README |
+| command | `/goal`, `/pipe`, `/stats`, `/tools`, `/web-search-unblock`, `/fetch-page-unblock` | user-typed; see each extension's README |
 | automatic | `verified-edits`, `loop-breaker`, `interrupt-notice`, `compaction-notice`, `operating-manual`, `grounding`, `thinking-router`, `toolsets` | no calls needed: they check edits, add notes at the end of the context, and route the thinking level |
 
 Text wrapped in `<reminder>…</reminder>` at the end of your context comes from these
@@ -102,7 +102,7 @@ for the full write-up; test counts are the standalone `test.mjs` assertions.
 | Extension | What it does | Tests |
 |-----------|--------------|------:|
 | [`web-search`](web-search/) | Google search through Chrome on an invisible display; `/web-search-unblock` when Google asks for its human check | 48 |
-| [`fetch-page`](fetch-page/) | Readable-text page fetcher on web-search's browser — closes the search→read loop | 32 |
+| [`fetch-page`](fetch-page/) | Readable-text page fetcher on web-search's browser setup (own profile) — closes the search→read loop | 39 |
 | [`verified-edits`](verified-edits/) | Auto-runs the cheapest checker after every edit; appends errors in-band | 11 |
 | [`symbols`](symbols/) | `get_symbols`/`find_symbol` outlines instead of whole-file reads | 30 |
 | [`loop-breaker`](loop-breaker/) | Nudge after 3 identical failing tool calls | 15 |
@@ -119,8 +119,8 @@ for the full write-up; test counts are the standalone `test.mjs` assertions.
 | [`thinking-router`](thinking-router/) | Routes the per-turn thinking budget by input difficulty (engine-level energy lever) | 14 |
 | [`advisor`](advisor/) | On-demand review by a stronger external agent that sees the whole session | 45 |
 
-All complete and green via **`./run-tests.sh` — 581 checks** (the per-extension counts above
-sum to 562; the other 19 are install-flow and shared-marker checks). CI runs the same script
+All complete and green via **`./run-tests.sh` — 588 checks** (the per-extension counts above
+sum to 569; the other 19 are install-flow and shared-marker checks). CI runs the same script
 on every push. `web-search`'s tests are offline; its live
 check against Google is `web-search/test-final.mjs`. `goal` is the only
 one that *drives* the agent (`sendUserMessage` from `agent_end`) — validate that

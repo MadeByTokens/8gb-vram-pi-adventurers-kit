@@ -9,7 +9,9 @@ export const SYSTEM_CHROME = "/opt/google/chrome/chrome";
 export const CACHE_DIR = join(homedir(), ".cache");
 // Google lets an automated search through when the profile has passed its human check
 // once (it keeps a cookie for that). /web-search-unblock opens this profile for that.
-// fetch-page uses the same profile. PI_WEB_SEARCH_PROFILE: tests point this elsewhere.
+// Only web_search uses this profile (fetch_page has its own: untrusted pages must not run
+// where the user may have signed in or solved Google's check). PI_WEB_SEARCH_PROFILE:
+// tests point this elsewhere.
 export const PROFILE_DIR = process.env.PI_WEB_SEARCH_PROFILE || join(CACHE_DIR, "pi-web-search");
 // PI_WEB_SEARCH_BLOCK_FILE: tests point this elsewhere so they never touch the real flag.
 export const BLOCK_FILE = process.env.PI_WEB_SEARCH_BLOCK_FILE || join(CACHE_DIR, "pi-web-search-blocked.json");
@@ -19,15 +21,16 @@ export const UNBLOCK_TIMEOUT_MS = 10 * 60 * 1000;
 export const UNBLOCK_HINT =
   "Ask the user to run /web-search-unblock in pi and solve Google's check in the window it opens, then search again.";
 
-// One saved profile means one Chrome at a time: every launch goes through this queue.
-// It lives on globalThis because pi loads each extension with its own module copy
-// (jiti, moduleCache: false): web_search and fetch_page must still share one queue.
-const QUEUE_KEY = Symbol.for("pi-web-search.profile-queue");
-const g = globalThis as unknown as Record<symbol, Promise<void> | undefined>;
-export async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
-  const prev = g[QUEUE_KEY] ?? Promise.resolve();
+// Chrome allows one process per profile: every launch of a profile goes through that
+// profile's queue. The queues live on globalThis because pi loads each extension with its
+// own module copy (jiti, moduleCache: false), so a module variable would not be shared.
+const QUEUES_KEY = Symbol.for("pi-web-search.profile-queues");
+const g = globalThis as unknown as Record<symbol, Map<string, Promise<void>> | undefined>;
+export async function exclusive<T>(fn: () => Promise<T>, profileDir = PROFILE_DIR): Promise<T> {
+  const queues = (g[QUEUES_KEY] ??= new Map());
+  const prev = queues.get(profileDir) ?? Promise.resolve();
   let release!: () => void;
-  g[QUEUE_KEY] = new Promise<void>((r) => (release = r));
+  queues.set(profileDir, new Promise<void>((r) => (release = r)));
   await prev;
   try { return await fn(); } finally { release(); }
 }
@@ -100,8 +103,8 @@ export function startXvfb(): Promise<{ display: string; proc: ChildProcess } | n
 
 // Chrome launched the way a normal one is: the installed Google Chrome if there is one,
 // the saved profile, no unusual flags. display null = headless.
-export function launch(display: string | null, headless: boolean): Promise<BrowserContext> {
-  return chromium.launchPersistentContext(PROFILE_DIR, {
+export function launch(display: string | null, headless: boolean, profileDir = PROFILE_DIR): Promise<BrowserContext> {
+  return chromium.launchPersistentContext(profileDir, {
     channel: existsSync(SYSTEM_CHROME) ? "chrome" : undefined,
     headless,
     env: display ? { ...process.env, DISPLAY: display } : process.env,

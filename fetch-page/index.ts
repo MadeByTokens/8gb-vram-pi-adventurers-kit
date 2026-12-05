@@ -1,21 +1,48 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import type { Page } from "playwright";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { collapseText, paginate, formatPage } from "./clean.ts";
 import {
-  UNBLOCK_HINT, blockReason, exclusive, isGoogleHost, killXvfb, launch, startXvfb,
+  UNBLOCK_TIMEOUT_MS, blockReason, exclusive, isGoogleHost, killXvfb, launch, startXvfb,
 } from "../web-search/core.ts";
 
 // fetch-page — read a web page as clean text. Closes the search→read loop: Gemma's
 // world knowledge is thin, so it needs to actually read the links web_search finds.
-// Uses web-search's browser exactly: the installed Chrome with the saved profile
-// (~/.cache/pi-web-search), headed on a private Xvfb display, no unusual flags, one
-// Chrome at a time through the shared queue. A headless browser with a fresh profile
-// gets bot-blocked at random; this one looks like the user's own browser.
+// Uses web-search's browser setup: the installed Chrome, headed on a private Xvfb
+// display, no unusual flags, a persistent profile. A headless browser with a fresh
+// profile gets bot-blocked at random; this one looks like a normal browser.
+// Its OWN profile, not web_search's: the pages it opens are untrusted (a prompt injection
+// can pick the URL), so they must not run where the user may have signed in to Google,
+// nor leave cookies/service workers behind in the profile web_search depends on.
+export const FETCH_PROFILE_DIR =
+  process.env.PI_FETCH_PAGE_PROFILE || join(homedir(), ".cache", "pi-fetch-page");
 
 const MAX_LINES = 50;        // R3 output cap
 const NAV_TIMEOUT = 30000;
 const CHALLENGE_WAIT_MS = 15000;  // max wait for a bot-check interstitial to clear
+const THIN_TEXT = 300;            // a captcha frame on a page with less text than this = blocked
+
+// Bot-check widgets, by the URL of the frame or script they load.
+const CAPTCHA_HOSTS: [RegExp, string][] = [
+  [/captcha-delivery\.com/, "DataDome"],
+  [/challenges\.cloudflare\.com/, "Cloudflare"],
+  [/hcaptcha\.com/, "hCaptcha"],
+  [/google\.com\/recaptcha|recaptcha\.net/, "reCAPTCHA"],
+];
+/** Which bot-check widget a page loads, if any (by frame/script URL). */
+export function captchaKind(urls: string[]): string | null {
+  for (const u of urls) for (const [re, name] of CAPTCHA_HOSTS) if (re.test(u)) return name;
+  return null;
+}
+async function captchaOn(page: Page): Promise<string | null> {
+  const urls = [
+    ...page.frames().map((fr) => fr.url()),
+    ...((await page.evaluate(() => [...document.querySelectorAll("script[src]")].map((s) => (s as HTMLScriptElement).src)).catch(() => [])) as string[]),
+  ];
+  return captchaKind(urls);
+}
 
 // The DOM extractor runs inside the page. Strips chrome, prefers the main content
 // region, returns its innerText. An IIFE string: Playwright evaluates a string as
@@ -30,6 +57,48 @@ const EXTRACT = `(() => {
 })()`;
 
 export default function (pi: ExtensionAPI) {
+  // Some sites (DataDome, e.g. reuters.com) block a profile until it has passed their check
+  // once. This opens fetch_page's own profile visibly so the user can do that.
+  pi.registerCommand("fetch-page-unblock", {
+    description: "Open fetch_page's Chrome profile at a URL so you can pass a site's bot check once.",
+    handler: async (args, ctx) => {
+      const notify = (m: string, kind: "info" | "warning" | "error" = "info") => {
+        try { (ctx as any)?.ui?.notify?.(m, kind); } catch {}
+      };
+      const url = String(args ?? "").trim();
+      if (!/^https?:\/\//i.test(url)) { notify("Usage: /fetch-page-unblock https://site/page", "error"); return; }
+      const display = process.env.DISPLAY;
+      if (!display) { notify("No DISPLAY: /fetch-page-unblock needs a desktop to show Chrome on.", "error"); return; }
+
+      await exclusive(async () => {
+        notify("Opening Chrome: pass the site's check, then wait. Closes by itself once the page shows.");
+        const context = await launch(display, false, FETCH_PROFILE_DIR);
+        let closed = false;
+        context.on("close", () => { closed = true; });
+        try {
+          const page = context.pages()[0] ?? (await context.newPage());
+          await page.goto(url, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT }).catch(() => {});
+          const deadline = Date.now() + UNBLOCK_TIMEOUT_MS;
+          while (!closed && Date.now() < deadline) {
+            const current = context.pages()[0];
+            if (current) {
+              const text = ((await current.evaluate(EXTRACT).catch(() => null)) as { text: string } | null)?.text ?? "";
+              if (!(await captchaOn(current)) && collapseText(text).length >= THIN_TEXT) {
+                notify("Page loaded: fetch_page can try this site again.");
+                await current.waitForTimeout(1500).catch(() => {});
+                return;
+              }
+            }
+            await new Promise((r) => setTimeout(r, 2000));
+          }
+          notify(closed ? "Chrome was closed before the page loaded." : "Gave up after 10 minutes.", "warning");
+        } finally {
+          await context.close().catch(() => {});
+        }
+      }, FETCH_PROFILE_DIR);
+    },
+  });
+
   pi.registerTool({
     name: "fetch_page",
     label: "Fetch Page",
@@ -50,7 +119,7 @@ export default function (pi: ExtensionAPI) {
         let context: Awaited<ReturnType<typeof launch>>;
         try {
           xvfb = await startXvfb();
-          context = await launch(xvfb?.display ?? null, !xvfb);
+          context = await launch(xvfb?.display ?? null, !xvfb, FETCH_PROFILE_DIR);
         } catch (e) {
           if (xvfb) killXvfb(xvfb.proc);
           return err(launchError(e));
@@ -65,10 +134,15 @@ export default function (pi: ExtensionAPI) {
           await waitPastChallenge(page);
           if (isGoogleHost(new URL(page.url()).hostname)) {
             const reason = await blockReason(page);
-            if (reason) return err(`Blocked by ${reason}. ${UNBLOCK_HINT}`);
+            if (reason) return err(`Blocked by ${reason}. For Google results use web_search instead of fetching google.com.`);
           }
           const { title, text } = (await page.evaluate(EXTRACT)) as { title: string; text: string };
           const clean = collapseText(text);
+          const captcha = await captchaOn(page);
+          if (captcha && clean.length < THIN_TEXT) {
+            return err(`${url} answered with a ${captcha} check instead of the page. ` +
+              `Ask the user to run /fetch-page-unblock ${url} in pi and pass the check in the window it opens, then fetch again; or try another source.`);
+          }
           if (!clean) {
             return { content: [{ type: "text", text: `${url}\n\n(No readable text extracted — the page may be a JS app, a PDF, or empty.)` }] };
           }
@@ -81,7 +155,7 @@ export default function (pi: ExtensionAPI) {
           await context.close().catch(() => {});
           if (xvfb) killXvfb(xvfb.proc);
         }
-      });
+      }, FETCH_PROFILE_DIR);
     },
   });
 }

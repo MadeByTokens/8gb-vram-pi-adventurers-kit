@@ -8,9 +8,10 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const tmp = mkdtempSync(join(tmpdir(), "fetch-page-test-"));
-process.env.PI_WEB_SEARCH_PROFILE = join(tmp, "profile"); // before core.ts loads
+process.env.PI_WEB_SEARCH_PROFILE = join(tmp, "search-profile"); // before core.ts loads
+process.env.PI_FETCH_PAGE_PROFILE = join(tmp, "fetch-profile");
 const { collapseText, paginate, formatPage } = await import("./clean.ts");
-const { default: factory, launchError, isChallenge } = await import("./index.ts");
+const { default: factory, launchError, isChallenge, captchaKind, FETCH_PROFILE_DIR } = await import("./index.ts");
 const core = await import("../web-search/core.ts");
 
 let pass = 0, fail = 0;
@@ -48,6 +49,11 @@ ok("includes title + url", out.includes("# Title") && out.includes("https://x.co
 ok("includes continuation hint", out.includes("offset=50"));
 ok("no hint on last page", !formatPage("https://x.com", "T", paginate(text, 100, 50)).includes("offset="));
 
+console.log("captchaKind:");
+ok("DataDome frame", captchaKind(["https://geo.captcha-delivery.com/captcha/?x=1"]) === "DataDome");
+ok("Cloudflare Turnstile", captchaKind(["https://challenges.cloudflare.com/cdn-cgi/x"]) === "Cloudflare");
+ok("ordinary scripts are not", captchaKind(["https://cdn.example.com/app.js", "about:blank"]) === null);
+
 console.log("isChallenge:");
 ok("Cloudflare title is a challenge", isChallenge("Just a moment...", "https://x.com/"));
 ok("Cloudflare token in URL is a challenge", isChallenge("", "https://x.com/q?__cf_chl_rt_tk=abc"));
@@ -62,14 +68,22 @@ ok("other launch failures keep only the first line",
 // --- tool ---
 console.log("tool:");
 let tool;
-factory({ registerTool: (t) => (tool = t), registerCommand() {}, on() {} });
+const cmds = {};
+factory({ registerTool: (t) => (tool = t), registerCommand: (n, c) => (cmds[n] = c), on() {} });
 ok("registers fetch_page", typeof tool?.execute === "function");
+ok("registers /fetch-page-unblock", typeof cmds["fetch-page-unblock"]?.handler === "function");
+{
+  const notes = [];
+  await cmds["fetch-page-unblock"].handler("not-a-url", { ui: { notify: (m) => notes.push(m) } });
+  ok("/fetch-page-unblock without a URL shows usage", notes.some((m) => m.startsWith("Usage:")));
+}
 
 const run = async () => {
   let r = await tool.execute("t", { url: "not-a-url" });
   ok("rejects non-http URL with teaching error", r.isError && r.content[0].text.includes("fetch_page("));
 
-  ok("profile comes from PI_WEB_SEARCH_PROFILE", core.PROFILE_DIR === process.env.PI_WEB_SEARCH_PROFILE);
+  ok("own profile, from PI_FETCH_PAGE_PROFILE", FETCH_PROFILE_DIR === process.env.PI_FETCH_PAGE_PROFILE);
+  ok("not web_search's profile", FETCH_PROFILE_DIR !== core.PROFILE_DIR);
 
   r = await tool.execute("t", { url: "http://127.0.0.1:9/" }, undefined); // closed port → error path
   ok("unreachable http URL returns a clean error", r.isError && r.content[0].text.includes("Could not fetch"));
@@ -100,12 +114,18 @@ const run = async () => {
       console.log("  - Xvfb not installed: headless fallback, User-Agent check skipped");
     }
 
-    // shares web_search's queue: a fetch waits while the profile is in use
+    // one Chrome per profile: a fetch waits while its own profile is in use...
     let order = [];
-    const hold = core.exclusive(async () => { await new Promise((d) => setTimeout(d, 200)); order.push("search"); });
-    const fetched = tool.execute("t", { url }, undefined).then(() => order.push("fetch"));
+    let hold = core.exclusive(async () => { await new Promise((d) => setTimeout(d, 300)); order.push("other"); }, FETCH_PROFILE_DIR);
+    let fetched = tool.execute("t", { url }, undefined).then(() => order.push("fetch"));
     await Promise.all([hold, fetched]);
-    ok("waits for web_search's browser (shared profile queue)", order.join(",") === "search,fetch");
+    ok("waits while its own profile is in use", order.join(",") === "other,fetch");
+    // ...but not for web_search's profile, which it never touches
+    order = [];
+    hold = core.exclusive(async () => { await new Promise((d) => setTimeout(d, 8000)); order.push("search"); });
+    fetched = tool.execute("t", { url }, undefined).then(() => order.push("fetch"));
+    await Promise.all([hold, fetched]);
+    ok("does not wait for web_search's profile", order.join(",") === "fetch,search");
   } finally {
     server.close();
   }

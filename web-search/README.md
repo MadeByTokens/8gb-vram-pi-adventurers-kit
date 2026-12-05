@@ -25,7 +25,8 @@ before the slice.
 
 Every call starts the installed Google Chrome (Playwright's own Chromium if there is
 none), runs one Google query, and closes it. [`fetch-page`](../fetch-page/) imports this
-same setup from `core.ts` (profile, Xvfb, queue), so both look like one normal browser. Three problems dominate:
+same setup from `core.ts` (Chrome, Xvfb, per-profile queue) but runs it on its own profile,
+so untrusted pages never touch this one. Three problems dominate:
 
 - **Not getting flagged as a bot.** What decides it is the profile, not the browser
   flags: a fresh profile gets Google's "unusual traffic" page even with a visible window
