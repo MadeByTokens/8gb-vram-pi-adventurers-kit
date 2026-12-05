@@ -34,7 +34,7 @@ sequence. It's not literal output-capture, but it accomplishes the chaining.
   one's result (`/plan`), so the inner runs as step 1. `buildDirective` reverses the textual
   order and numbers from 1, back-referencing each previous step.
 - **Drive** — the handler `sendUserMessage`s the directive (always triggers a turn) and
-  `notify`s a one-line `pipe → /plan ▸ /goal` summary. An expression with no known command
+  `notify`s a one-line summary listing the stages in the order typed (`pipe → /goal ▸ /plan`). An expression with no known command
   returns a usage error and does **not** drive the agent.
 
 ## Teaching it new commands

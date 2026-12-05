@@ -89,7 +89,7 @@ design there is no backstop.**
 node --experimental-strip-types grounding/test.mjs
 ```
 
-45 assertions: the scientific-method content of `MINDSET` and `CHECK`, the `ANCHOR` framing, the
+46 assertions: the scientific-method content of `MINDSET` and `CHECK`, the `ANCHOR` framing, the
 byte-stable unconditional prefix injection, the fold-into-the-user-turn behaviour (no new message,
 real request stays first, wrapped marker, original not mutated, byte-identical across turns), the
 empty-history fallback, the trivial-turn skip, the **turn-start throttle** (`isTurnStart` /

@@ -147,7 +147,7 @@ export default function (pi: ExtensionAPI) {
       if (fact.length > 300) return err(`Fact too long (${fact.length} chars). Keep it to one line under 300 chars; split big notes.`);
       appendMemoryLine(dir, fact);
       const c = await addChunk(fact, "remember");
-      const note = c.vector ? "" : " (stored; embedding server offline, will index later)";
+      const note = c.vector ? "" : " (stored without a vector: embedding server offline, so only substring recall finds it)";
       return { content: [{ type: "text", text: `Remembered${note}.` }] };
     },
   });

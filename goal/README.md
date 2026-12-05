@@ -113,7 +113,9 @@ road") and `done` (verified). So an unattended run ends on a *stated decision*, 
 `PI_GOAL_TEMP_ANNEAL=1` enables Channel B. `PI_GOAL_COMMIT_FRACTION` (0.25), `PI_GOAL_EXPLORE_FRACTION`
 (0.5), `PI_GOAL_ANNEAL_SHAPE` (`cosine`|`linear`), `PI_GOAL_TEMP_LO`/`PI_GOAL_TEMP_HI` (0.3 / 1.0) tune
 the schedule. Malformed values fall back to defaults — a typo never breaks the loop. The active phase
-and temperature show up in `goal_status` and the `goal-status.md` snapshot.
+and temperature show up in `goal_status` (not in the `goal-status.md` snapshot).
+`PI_GOAL_ANNEAL=off` turns annealing off; `PI_GOAL_TEMP_ANNEAL=on` turns on the temperature
+schedule. Limits: the objective is at most 200 characters, and `max_cycles` is capped at 500.
 
 ## The `plan` ↔ `goal` seam
 

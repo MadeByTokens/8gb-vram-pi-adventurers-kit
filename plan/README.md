@@ -27,7 +27,7 @@ specific message with a correct example, not "invalid input".
   `Task / Done / Next / Files touched` snapshot to
   `~/.pi/memory/<project>/snapshots/` — the exact moment detail is about to be
   destroyed. semantic-memory ingests these. "Files touched" is gathered
-  passively from a `tool_result` hook on edits/writes.
+  passively from a `tool_result` hook on edits/writes (the last 50 paths).
 
 ## Test
 
@@ -35,6 +35,6 @@ specific message with a correct example, not "invalid input".
 node --experimental-strip-types plan/test.mjs
 ```
 
-22 assertions: renderers, snapshot template, all three tools with validation,
+25 assertions: renderers, snapshot template, all three tools with validation,
 tail injection (and proof the prefix is unchanged), touched-file tracking, and
 the compaction snapshot.

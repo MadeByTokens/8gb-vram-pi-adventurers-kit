@@ -39,10 +39,15 @@ export default function (pi: ExtensionAPI) {
       }
       const offset = Math.max(0, params.offset || 0);
 
-      const browser = await chromium.launch({
-        headless: true,
-        args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-blink-features=AutomationControlled"],
-      });
+      let browser;
+      try {
+        browser = await chromium.launch({
+          headless: true,
+          args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-blink-features=AutomationControlled"],
+        });
+      } catch (e) {
+        return err(launchError(e));
+      }
       try {
         const version = browser.version();
         const userAgent = `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${version} Safari/537.36`;
@@ -71,6 +76,16 @@ export default function (pi: ExtensionAPI) {
       }
     },
   });
+}
+
+/** A failed browser launch becomes a teaching error; a missing Chromium names the fix. */
+export function launchError(e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (/Executable doesn't exist|playwright install/i.test(msg)) {
+    return "fetch_page cannot start its browser: Playwright's Chromium is not installed. " +
+      "Tell the user to run `npx playwright install chromium` in the pi-extensions repo (or ./setup.sh), then retry.";
+  }
+  return `fetch_page cannot start its browser: ${msg.split("\n")[0]}`;
 }
 
 function err(text: string) {

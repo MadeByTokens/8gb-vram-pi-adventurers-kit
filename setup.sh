@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One-shot installer for the whole pi-extensions set. Everything is installable
-# from this repo: deps → symlink into pi → (optionally) the embedding backend.
+# from this repo: deps → Playwright Chromium → symlink into pi → (optionally) the
+# embedding backend.
 #
 # Usage:  ./setup.sh [--yes] [--force|--relink] [--prune]
 #   --yes               non-interactive: also pull + persist embeddings without prompting.
@@ -13,7 +14,7 @@ for a in "$@"; do
   case "$a" in
     --yes)                    YES="yes" ;;
     --force|--relink|--prune) INSTALL_ARGS+=("$a") ;;
-    -h|--help)                sed -n '2,11p' "$0"; exit 0 ;;
+    -h|--help)                sed -n '2,9p' "$0"; exit 0 ;;
     *) echo "setup.sh: unknown option '$a' (try --help)" >&2; exit 2 ;;
   esac
 done
@@ -22,18 +23,23 @@ echo "== pi-extensions setup =="
 
 # 1. dependencies
 if [ ! -d "$SRC/node_modules" ]; then
-  echo "[1/3] installing npm deps…"
+  echo "[1/4] installing npm deps…"
   ( cd "$SRC" && npm install )
 else
-  echo "[1/3] npm deps present."
+  echo "[1/4] npm deps present."
 fi
 
-# 2. link extensions + shared node_modules into pi
-echo "[2/3] linking extensions into ~/.pi/agent/extensions…"
+# 2. Playwright's Chromium (fetch-page always uses it; web-search uses it when Google
+#    Chrome is not installed at /opt/google/chrome). Idempotent: a no-op when present.
+echo "[2/4] Playwright Chromium (for fetch-page / web-search)…"
+( cd "$SRC" && npx playwright install chromium )
+
+# 3. link extensions + shared node_modules into pi
+echo "[3/4] linking extensions into ~/.pi/agent/extensions…"
 "$SRC/install.sh" ${INSTALL_ARGS[@]+"${INSTALL_ARGS[@]}"}
 
-# 3. embedding backend for semantic-memory (optional)
-echo "[3/3] semantic-memory embedding backend"
+# 4. embedding backend for semantic-memory (optional)
+echo "[4/4] semantic-memory embedding backend"
 do_embed="no"
 if [ "$YES" = "yes" ]; then
   do_embed="yes"

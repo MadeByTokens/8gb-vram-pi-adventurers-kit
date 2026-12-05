@@ -37,7 +37,7 @@ the groups you won't need — `~/.pi/agent/toolsets-config.json`:
 { "disabled": ["web", "advisor"] }
 ```
 
-or per-run: `PI_TOOLSETS_DISABLED=web,advisor`. You can also redefine/extend `groups` in the
+or per-run: `PI_TOOLSETS_DISABLED=web,advisor` (`PI_TOOLSETS_CONFIG` points at a different config file). You can also redefine/extend `groups` in the
 file. Precedence: **env > file > defaults** (same pattern as advisor/semantic-memory).
 
 Live control (each change re-prefills once):

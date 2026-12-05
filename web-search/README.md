@@ -6,8 +6,14 @@ answers from stale recollection. Drives Chrome (Playwright) through a
 real Google search and returns the top 5 organic results as title / link / snippet.
 Pairs with [`fetch-page`](../fetch-page/) to close the **search → read** loop.
 
-This is also the **reference extension** for the set — the smallest working example
-of `registerTool`, typebox params, and the tool-result/error shape the others copy.
+> **Use at your own risk.** This scrapes Google's result pages through a real browser.
+> Automated querying is against Google's Terms of Service, and Google may block or
+> challenge your IP or profile. It is meant for light, personal, interactive use by one
+> agent (one query at a time), not bulk scraping. If you need a sanctioned route, use a
+> search API instead.
+
+It was the first extension of the set; the tool-result/error shape the others use
+started here. For a small example to copy, [`fetch-page`](../fetch-page/) is now simpler.
 
 ## Tool
 
@@ -35,8 +41,9 @@ none), runs one Google query, and closes it. Three problems dominate:
   page), the tool says so, tells the model to ask the user to run
   **`/web-search-unblock`**, and saves the flag in `~/.cache/pi-web-search-blocked.json`.
   While flagged, searches answer at once without touching Google, with one retry an hour.
-  `/web-search-unblock` opens the same profile in a visible Chrome window; once Google
-  shows results (after you solve its check), it clears the flag and closes itself.
+  `/web-search-unblock` opens the same profile in a visible Chrome window (needs a
+  desktop, i.e. `DISPLAY` set); once Google shows results (after you solve its check), it
+  clears the flag and closes itself. It gives up after 10 minutes.
   Confirmed 2026-12-04: after one unblock, invisible searches got results again.
 - **Surviving Google's churning HTML.** Class names change constantly, so extraction
   anchors on the **stable structure**: every organic result is an `<h3>` tied to a

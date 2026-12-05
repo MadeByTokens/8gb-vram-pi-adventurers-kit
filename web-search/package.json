@@ -1,10 +1,12 @@
 {
   "name": "pi-extension-web-search",
   "version": "1.0.0",
+  "license": "MIT",
+  "private": true,
   "main": "index.ts",
   "dependencies": {
-    "@earendil-works/pi-coding-agent": "latest",
-    "playwright": "latest",
-    "typebox": "latest"
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "playwright": "1.60.0",
+    "typebox": "1.4.3"
   }
 }

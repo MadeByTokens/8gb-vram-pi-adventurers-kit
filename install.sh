@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Symlink each pi extension in this repo into ~/.pi/agent/extensions/.
-# pi resolves node_modules up the real directory tree, so the shared node_modules
-# here serves every symlinked extension.
+# pi loads extensions with --preserve-symlinks, so imports resolve from the link's
+# location: a shared node_modules symlink is placed next to the extension links.
 #
 # Usage: ./install.sh [--force|--relink] [--prune]
 #   --force, --relink   Replace existing links AND stale real-directory copies with

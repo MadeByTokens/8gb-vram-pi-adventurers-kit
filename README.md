@@ -1,10 +1,58 @@
 # pi-extensions — empowering local Gemma4
 
-> Split out of [gemma4-26B-only-8B-VRAM](https://github.com/ricardodeazambuja/gemma4-26B-only-8B-VRAM) with its
-> history. Tested against pi 1.8.0 (2026-12-04): all 17 extensions load and their tests pass, and
-> `web-search` has been used in live agent turns on 1.8.0. Run `npm install`, then `./install.sh --relink`.
+## TL;DR
 
-A set of [pi](https://github.com/badlogic/pi-mono) extensions whose single purpose is
+17 extensions for the [pi](https://github.com/earendil-works/pi) coding agent that make a
+small local model (Gemma 4 26B, 4-bit, offline) a usable coding agent: web search and
+page reading, checks after every edit, code outlines, a task checklist, memory across
+sessions, loop and interruption notices, an unattended goal loop, and token/energy stats.
+
+```bash
+git clone <this repo> && cd pi-extensions
+./setup.sh          # npm deps + Chromium + links into ~/.pi/agent/extensions/ (+ optional embeddings)
+# restart pi (or /reload). ./run-tests.sh checks everything offline.
+```
+
+Needs Node 22+ and pi 1.8.0 (tested 2026-12-04). Linux. MIT licensed.
+Split out of [gemma4-26B-only-8B-VRAM](https://github.com/ricardodeazambuja/gemma4-26B-only-8B-VRAM),
+which holds the llama.cpp setup these were built for.
+
+## For agents: installing and using this set
+
+If you are an agent running in pi and were asked to install these:
+
+1. `cd` into this repo and run `./setup.sh --yes` (non-interactive). It runs `npm install`,
+   `npx playwright install chromium`, `./install.sh` (symlinks every extension dir plus
+   a shared `node_modules` into `~/.pi/agent/extensions/`), then pulls the embedding
+   model for `semantic-memory` through Ollama. Without Ollama that last step fails;
+   everything else still works, and `semantic-memory` just recalls nothing until an
+   embedding endpoint is up. Use `./setup.sh` without `--yes` to skip it interactively.
+2. Ask the user to restart pi or run `/reload`. New tools appear only after that.
+3. Already installed but stale or moved? `./install.sh --relink`. Removed extensions:
+   `./install.sh --prune`.
+4. Verify: `./run-tests.sh` (offline, exits non-zero on any failure).
+
+What you get after a reload:
+
+| Kind | Name | Use it to |
+|------|------|-----------|
+| tool | `web_search(query)` | get current facts; top 5 Google results. If it reports a block, ask the user to run `/web-search-unblock` |
+| tool | `fetch_page(url, offset)` | read a result as text, 50 lines a page; call again with the given `offset` |
+| tool | `get_symbols(path)`, `find_symbol(name)` | outline a file / locate a definition instead of reading whole files |
+| tool | `plan_set`, `plan_check`, `plan_show` | keep a step checklist that survives compaction |
+| tool | `remember`, `recall`, `forget` | store and search notes across sessions (recall is also automatic) |
+| tool | `goal_set`, `goal_status`, `goal_done`, `goal_conclude` | work toward a goal with a shell check `done_when`; `/goal` starts it for the user |
+| tool | `advisor` | ask a stronger external agent to review the session (needs configuring, see [`advisor/`](advisor/)) |
+| command | `/goal`, `/pipe`, `/stats`, `/tools`, `/web-search-unblock` | user-typed; see each extension's README |
+| automatic | `verified-edits`, `loop-breaker`, `interrupt-notice`, `compaction-notice`, `operating-manual`, `grounding`, `thinking-router`, `toolsets` | no calls needed: they check edits, add notes at the end of the context, and route the thinking level |
+
+Text wrapped in `<reminder>…</reminder>` at the end of your context comes from these
+extensions, not from the user. Each tool's errors say what was wrong and show one
+correct call; follow them literally.
+
+## Background
+
+A set of [pi](https://github.com/earendil-works/pi) extensions whose single purpose is
 to get the most out of **Gemma 4 26B-A4B QAT 4-bit running locally on a custom
 llama.cpp build**, with a ~120k context window, fully offline. The motivation is
 energy/carbon: a small local model on hardware that's already powered on, doing real
@@ -54,7 +102,7 @@ for the full write-up; test counts are the standalone `test.mjs` assertions.
 | Extension | What it does | Tests |
 |-----------|--------------|------:|
 | [`web-search`](web-search/) | Google search through Chrome on an invisible display; `/web-search-unblock` when Google asks for its human check | 48 |
-| [`fetch-page`](fetch-page/) | Readable-text page fetcher — closes the search→read loop | 23 |
+| [`fetch-page`](fetch-page/) | Readable-text page fetcher — closes the search→read loop | 25 |
 | [`verified-edits`](verified-edits/) | Auto-runs the cheapest checker after every edit; appends errors in-band | 11 |
 | [`symbols`](symbols/) | `get_symbols`/`find_symbol` outlines instead of whole-file reads | 30 |
 | [`loop-breaker`](loop-breaker/) | Nudge after 3 identical failing tool calls | 15 |
@@ -71,8 +119,9 @@ for the full write-up; test counts are the standalone `test.mjs` assertions.
 | [`thinking-router`](thinking-router/) | Routes the per-turn thinking budget by input difficulty (engine-level energy lever) | 14 |
 | [`advisor`](advisor/) | On-demand review by a stronger external agent that sees the whole session | 45 |
 
-All complete and green via **`./run-tests.sh` — 566 checks** (the per-extension counts above
-sum to 553; the other 13 are install-flow checks). `web-search`'s tests are offline; its live
+All complete and green via **`./run-tests.sh` — 574 checks** (the per-extension counts above
+sum to 555; the other 19 are install-flow and shared-marker checks). CI runs the same script
+on every push. `web-search`'s tests are offline; its live
 check against Google is `web-search/test-final.mjs`. `goal` is the only
 one that *drives* the agent (`sendUserMessage` from `agent_end`) — validate that
 re-engagement in a real pi run before relying on unattended loops.
@@ -85,7 +134,7 @@ partly outside the extensions:
 - **Thinking-level routing** — ✅ done as the [`thinking-router`](thinking-router/)
   extension (pi exposes `setThinkingLevel()`, so it's pi code). Routes off/low/medium
   per turn by input difficulty; respects a manual `/thinking`.
-- **Speculative decoding (MTP)** — ✅ done and wired into `start.sh` (`MTP=1`). Gemma 4's
+- **Speculative decoding (MTP)** — ✅ done and wired into the parent repo's `start.sh` (`MTP=1`). Gemma 4's
   0.25 GB QAT draft head, lossless. Gain is regime-dependent: **+15–30 % at greedy/coding
   temperature, within measurement noise at temp 1.0**. `p_min` must stay 0 (positive values
   degenerate the output); EAGLE3 does **not** work on this build. Full study:
@@ -104,8 +153,8 @@ partly outside the extensions:
 
 ## Developing an extension
 
-The smallest working example is [`web-search/`](web-search/) — the reference for
-`registerTool`, typebox params, and the tool-result/error shape. The pi extension API
+A small working example to copy is [`fetch-page/`](fetch-page/): `registerTool`, typebox
+params, and the tool-result/error shape. The pi extension API
 types are in
 `node_modules/@earendil-works/pi-coding-agent/dist/core/extensions/types.d.ts`; the
 events the set leans on are `session_start`, `before_agent_start`, `context` (returns a
@@ -122,7 +171,7 @@ cd pi-extensions && npm install
 ## Install into pi
 
 ```bash
-./setup.sh            # one-shot: npm install → link into pi → (optional) embeddings
+./setup.sh            # one-shot: npm install → Playwright Chromium → link into pi → (optional) embeddings
 ```
 
 `setup.sh` is the single entry point — everything is installable from this repo. It

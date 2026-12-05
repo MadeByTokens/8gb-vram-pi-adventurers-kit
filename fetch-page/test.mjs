@@ -2,7 +2,7 @@
 // a real Playwright extraction against a data: URL (no network).
 // Run from pi-extensions/: node --experimental-strip-types fetch-page/test.mjs
 import { collapseText, paginate, formatPage } from "./clean.ts";
-import factory from "./index.ts";
+import factory, { launchError } from "./index.ts";
 
 let pass = 0, fail = 0;
 const ok = (name, cond) => { if (cond) { pass++; console.log(`  ✓ ${name}`); } else { fail++; console.log(`  ✗ ${name}`); } };
@@ -38,6 +38,12 @@ const out = formatPage("https://x.com", "Title", paginate(text, 0, 50));
 ok("includes title + url", out.includes("# Title") && out.includes("https://x.com"));
 ok("includes continuation hint", out.includes("offset=50"));
 ok("no hint on last page", !formatPage("https://x.com", "T", paginate(text, 100, 50)).includes("offset="));
+
+console.log("launchError:");
+ok("missing Chromium names the install command",
+  launchError(new Error("browserType.launch: Executable doesn't exist at /x\nLooks like Playwright...")).includes("npx playwright install chromium"));
+ok("other launch failures keep only the first line",
+  launchError(new Error("boom\nstack")) === "fetch_page cannot start its browser: boom");
 
 // --- tool ---
 console.log("tool:");

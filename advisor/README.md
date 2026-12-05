@@ -10,7 +10,7 @@ aichat, another pi…), driven programmatically through
 is recoverable — verify it, nudge it, remind it. But a wrong plan executed
 carefully is still wrong, and a model cannot reliably review its own reasoning.
 This is the escalation path: a genuinely different (usually stronger) model
-judges the whole session arc. See `docs/TECHNICAL.md` §15 for the full design
+judges the whole session arc. See [`docs/TECHNICAL.md` §15](https://github.com/ricardodeazambuja/gemma4-26B-only-8B-VRAM/blob/main/docs/TECHNICAL.md#15-the-harness-layer-pi-extensions) for the full design
 rationale.
 
 ## How it works
@@ -62,13 +62,13 @@ cp advisor/advisor-config.example.json ~/.pi/agent/advisor-config.json
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `command` | — (required) | TUI command tui-driver drives. Becomes part of tmux session/lock names — keep it a single word (use a wrapper script or shell alias for flags). |
-| `tuiDriver` | `~/.local/bin/tui-driver` | Path to the tui-driver executable (where `./tui-driver.sh install` puts it). Checked before every call; a missing file returns install instructions. |
+| `tuiDriver` | `~/.local/bin/tui-driver` | Path to the tui-driver executable (where `./tui-driver.sh install` puts it). A value containing `/` is checked before every call (a missing file returns install instructions); a bare name is looked up on `PATH`. |
 | `timeoutSec` | `600` | Max wait for the reply (`TUI_TIMEOUT`). |
 | `keepSession` | `true` | Reuse the TUI across calls (faster; watchdog reaps it when idle). |
 | `inlineTranscript` | `false` | Paste transcript text into the prompt instead of a file path — for chat TUIs that cannot read files. Capped at `maxInlineChars` (60k). |
 | `promptTemplate` | built-in | `{transcript}` → path (or text when inline), `{focus}` → optional focus. File-only (multiline). |
 | `maxToolResultChars` | `1500` | Per-message clip in the transcript. |
-| `maxReplyChars` | `12000` | Reply cap; full reply is always saved to /tmp. |
+| `maxReplyChars` | `12000` | Reply cap; a non-empty full reply is saved in a private `$TMPDIR/pi-advisor-*` folder. |
 
 Env overrides: `PI_ADVISOR_CMD`, `PI_ADVISOR_TUI_DRIVER`,
 `PI_ADVISOR_TIMEOUT_SEC`, `PI_ADVISOR_KEEP_SESSION`, `PI_ADVISOR_INLINE`,
@@ -105,7 +105,7 @@ Alternatives considered and rejected:
 
 - **Prerequisites:** `tmux` and tui-driver. tui-driver is expected at
   `~/.local/bin/tui-driver` (run `./tui-driver.sh install` from its checkout);
-  the tool verifies this before every call and returns install instructions
+  the tool verifies a path before every call and returns install instructions
   if it's missing.
 - The advised TUI must not require interactive approval for reading the
   transcript file (e.g. run claude with permissions that allow reads in /tmp,

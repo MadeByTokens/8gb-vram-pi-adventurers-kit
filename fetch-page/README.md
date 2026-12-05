@@ -13,15 +13,19 @@ This closes the search→read loop.
   one huge line, and a line cap alone once let a 233 KB PyPI JSON (~146K tokens) fill
   a 16K context in one call.
 
+Needs Playwright's Chromium (`npx playwright install chromium`, done by `./setup.sh`).
+If it is missing, the tool returns an error naming that command instead of failing.
+
 ## How it works
 
-- Reuses **web-search's stealth Playwright setup**: UA built from
-  `browser.version()` minus the "Headless" marker,
-  `--disable-blink-features=AutomationControlled`, and `navigator.webdriver`
-  hidden — so pages don't bot-block the fetch. Detects Google's `/sorry/` block
+- Its own headless Playwright Chromium, made to look like a normal browser: a UA built
+  from `browser.version()` without the "Headless" marker,
+  `--disable-blink-features=AutomationControlled`, and `navigator.webdriver` hidden, so
+  pages don't bot-block the fetch. (`web-search` no longer works this way: it uses a
+  saved Chrome profile instead.) Detects Google's `/sorry/` block
   page and reports it cleanly.
 - In-page extraction prefers `<article>`/`<main>`/`[role=main]`, drops
-  `script/style/nav/header/footer/aside/svg/form/iframe/button`, and returns
+  `script/style/noscript/nav/header/footer/aside/svg/form/iframe/button`, and returns
   `innerText`. `collapseText` then tidies whitespace and `paginate` slices it.
 
 ### Gotcha baked in
@@ -44,7 +48,7 @@ evaluates a string as an *expression* — so it must be a self-invoking IIFE
 node --experimental-strip-types fetch-page/test.mjs
 ```
 
-18 assertions: whitespace cleanup, pagination/offset/continuation, URL validation,
+25 assertions: whitespace cleanup, pagination/offset/continuation, URL validation,
 and a **real Playwright extraction** against a `data:` URL (no network) proving
 article text is kept while script/nav/footer are stripped. Verified live against
 google.com and wikipedia.org.
