@@ -1,4 +1,6 @@
-# pi-extensions — empowering local Gemma4
+# 8 GB VRAM pi Adventurer's Kit
+
+*Survival gear for small local models in the [pi](https://github.com/earendil-works/pi) coding agent.*
 
 ## TL;DR
 
@@ -8,13 +10,15 @@ page reading, checks after every edit, code outlines, a task checklist, memory a
 sessions, loop and interruption notices, an unattended goal loop, and token/energy stats.
 
 ```bash
-git clone <this repo> && cd pi-extensions
+git clone https://github.com/ricardodeazambuja/8gb-vram-pi-adventurers-kit && cd 8gb-vram-pi-adventurers-kit
 ./setup.sh          # npm deps + Chromium + links into ~/.pi/agent/extensions/ (+ optional embeddings)
 # restart pi (or /reload). ./run-tests.sh checks everything offline.
 ```
 
 Needs Node 22+ and pi 1.8.0 (tested 2026-12-04). Linux. MIT licensed.
-Split out of [gemma4-26B-only-8B-VRAM](https://github.com/ricardodeazambuja/gemma4-26B-only-8B-VRAM),
+The kit for the agents in [8gb-vram-ai-agent-adventures](https://github.com/ricardodeazambuja/8gb-vram-ai-agent-adventures)
+(local models on an 8 GB laptop GPU, driven by pi). Split out of
+[gemma4-26B-only-8B-VRAM](https://github.com/ricardodeazambuja/gemma4-26B-only-8B-VRAM),
 which holds the llama.cpp setup these were built for.
 
 ## For agents: installing and using this set
@@ -165,7 +169,7 @@ Each extension is a directory with `index.ts`, a `test.mjs`, and a `README.md`. 
 shared `package.json` / `node_modules` at this level serves all of them.
 
 ```bash
-cd pi-extensions && npm install
+cd 8gb-vram-pi-adventurers-kit && npm install
 ```
 
 ## Install into pi

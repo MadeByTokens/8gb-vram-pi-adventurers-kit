@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-shot installer for the whole pi-extensions set. Everything is installable
+# One-shot installer for the whole 8gb-vram-pi-adventurers-kit set. Everything is installable
 # from this repo: deps → Playwright Chromium → symlink into pi → (optionally) the
 # embedding backend.
 #
@@ -19,7 +19,7 @@ for a in "$@"; do
   esac
 done
 
-echo "== pi-extensions setup =="
+echo "== 8gb-vram-pi-adventurers-kit setup =="
 
 # 1. dependencies
 if [ ! -d "$SRC/node_modules" ]; then

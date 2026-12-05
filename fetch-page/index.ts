@@ -184,7 +184,7 @@ export function launchError(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e);
   if (/Executable doesn't exist|playwright install/i.test(msg)) {
     return "fetch_page cannot start its browser: neither Google Chrome nor Playwright's Chromium is installed. " +
-      "Tell the user to install Google Chrome, or run `npx playwright install chromium` in the pi-extensions repo (or ./setup.sh), then retry.";
+      "Tell the user to install Google Chrome, or run `npx playwright install chromium` in the 8gb-vram-pi-adventurers-kit repo (or ./setup.sh), then retry.";
   }
   return `fetch_page cannot start its browser: ${msg.split("\n")[0]}`;
 }

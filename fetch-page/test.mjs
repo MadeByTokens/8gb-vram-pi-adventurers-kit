@@ -1,7 +1,7 @@
 // Tests fetch-page: pure text cleanup/pagination, the tool's URL validation, and the
 // real tool end to end (web-search's browser setup) against a local HTTP server.
 // The browser profile goes to a temp dir, never the real ~/.cache/pi-web-search.
-// Run from pi-extensions/: node --experimental-strip-types fetch-page/test.mjs
+// Run from the repo root: node --experimental-strip-types fetch-page/test.mjs
 import { mkdtempSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createServer } from "node:http";
