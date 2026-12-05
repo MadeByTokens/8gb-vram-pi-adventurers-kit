@@ -29,22 +29,26 @@ factory(pi);
 ok("registers input + thinking_level_select", !!hooks.input && !!hooks.thinking_level_select);
 
 const run = async () => {
+  // a select event before we ever routed (session start) is not a manual pin
+  await hooks.thinking_level_select({ type: "thinking_level_select", level: "high", previousLevel: "medium" });
   lvl = "medium";
-  await hooks.input({ type: "input", text: "thanks!", source: "user" });
-  ok("trivial input routes to off", lvl === "off");
+  await hooks.input({ type: "input", text: "thanks!", source: "interactive" });
+  ok("trivial interactive input routes to off", lvl === "off");
+  // pi echoes our own change back as a select event: must not count as a pin
+  await hooks.thinking_level_select({ type: "thinking_level_select", level: "off", previousLevel: "medium" });
 
-  await hooks.input({ type: "input", text: "implement a retry loop in fetch.ts", source: "user" });
-  ok("code input routes to medium", lvl === "medium");
+  await hooks.input({ type: "input", text: "implement a retry loop in fetch.ts", source: "rpc" });
+  ok("code rpc input routes to medium (our own echo did not pin)", lvl === "medium");
 
-  // non-user source is ignored
+  // extension-injected input is ignored
   lvl = "high";
-  await hooks.input({ type: "input", text: "ok", source: "agent" });
-  ok("non-user input is not routed", lvl === "high");
+  await hooks.input({ type: "input", text: "ok", source: "extension" });
+  ok("extension input is not routed", lvl === "high");
 
-  // user pin via /thinking disables auto-routing
-  await hooks.thinking_level_select({ source: "set", level: "xhigh" });
+  // user pin via /thinking (a change to a level we did not set) disables auto-routing
   lvl = "xhigh";
-  await hooks.input({ type: "input", text: "thanks", source: "user" });
+  await hooks.thinking_level_select({ type: "thinking_level_select", level: "xhigh", previousLevel: "medium" });
+  await hooks.input({ type: "input", text: "thanks", source: "interactive" });
   ok("after a manual /thinking pin, auto-routing stops", lvl === "xhigh");
 
   console.log(`\n${pass} passed, ${fail} failed`);

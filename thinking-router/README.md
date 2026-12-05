@@ -17,8 +17,11 @@ matters, less wasted generation on trivia.
 - Levels: `off` (trivial), `low` (short factual), `medium` (code / reasoning /
   longer asks). It never forces `high`/`xhigh` — those stay a deliberate user choice.
 - **Respects you:** once you set a level manually with `/thinking`, auto-routing
-  backs off for the session (detected via `thinking_level_select` with source `set`).
-- Only routes genuine human input (`source === "user"`).
+  backs off for the session. pi's `thinking_level_select` event does not say who made
+  the change, so any change to a level other than the one the router last set counts
+  as yours (a model switch that clamps the level counts too).
+- Only routes typed input (`interactive`/`rpc` sources); text injected by other
+  extensions (`extension`) is left alone.
 
 ## Caveat
 

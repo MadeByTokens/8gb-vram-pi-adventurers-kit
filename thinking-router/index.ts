@@ -24,21 +24,29 @@ export function routeLevel(text: string): Level {
 }
 
 export default function (pi: ExtensionAPI) {
-  // Only auto-route when the user hasn't pinned a level via /thinking. We detect a
-  // manual pin by watching thinking_level_select with source "set".
+  // Only auto-route until the user picks a level themselves. pi's thinking_level_select
+  // event (pi 1.8) carries only { level, previousLevel }, not who changed it, and it also
+  // fires for our own setThinkingLevel. So: remember the level we last set (after pi's
+  // clamping) and treat any change to a different level as a manual pin. Changes before
+  // our first routing (session start, restored settings) are ignored.
   let userPinned = false;
+  let lastSet: string | undefined;
 
   pi.on("thinking_level_select", async (event: any) => {
-    if (event?.source === "set") userPinned = true;
+    if (lastSet !== undefined && event?.level !== lastSet) userPinned = true;
   });
 
   pi.on("input", async (event) => {
     if (userPinned) return; // respect an explicit /thinking choice
-    if (event.source && event.source !== "user") return; // only route human input
+    // InputSource is "interactive" | "rpc" | "extension": route only what a person typed.
+    if (event.source === "extension") return;
     try {
       const level = routeLevel(event.text);
       // getThinkingLevel/setThinkingLevel live on the ExtensionAPI, not ctx.
-      if (pi.getThinkingLevel?.() !== level) pi.setThinkingLevel?.(level);
+      if (pi.getThinkingLevel?.() !== level) {
+        pi.setThinkingLevel?.(level);
+        lastSet = pi.getThinkingLevel?.() ?? level;
+      }
     } catch {}
     // return nothing → input proceeds unchanged
   });
