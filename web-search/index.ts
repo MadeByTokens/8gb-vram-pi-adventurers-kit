@@ -106,6 +106,45 @@ function launch(display: string | null, headless: boolean): Promise<BrowserConte
   });
 }
 
+const isGoogleHost = (h: string) => /(^|\.)google\.[a-z.]+$/.test(h);
+
+// Google's result links point at Google: /url?q=<real URL> (older) or /goto?url=<opaque>
+// (2026). /goto usually answers a plain request with a 302 to the real URL; when it serves
+// its "Verifying your request" page instead, open it in a tab (where that check runs like
+// for a click) and close the tab as the navigation leaves Google, before the site's page loads.
+// One at a time: parallel requests are what triggers the check. Falls back to the Google link.
+async function resolveRedirect(context: BrowserContext, page: Page, link: string): Promise<string> {
+  const u = new URL(link);
+  if (!isGoogleHost(u.hostname)) return link;
+  const q = u.searchParams.get("q");
+  if (u.pathname === "/url" && q?.startsWith("http")) return q;
+  if (u.pathname !== "/goto") return link;
+  try {
+    const res = await context.request.get(link, { maxRedirects: 0, timeout: 10000 });
+    const loc = res.headers()["location"];
+    if (loc?.startsWith("http")) return loc;
+  } catch { /* try the page */ }
+
+  let target: string | null = null;
+  const tab = await context.newPage();
+  try {
+    // "request" also fires for redirect hops (route handlers don't see those).
+    tab.on("request", (req) => {
+      if (!target && req.isNavigationRequest() && req.frame() === tab.mainFrame()
+          && !isGoogleHost(new URL(req.url()).hostname)) {
+        target = req.url();
+        tab.close().catch(() => {}); // stop before the site's page loads
+      }
+    });
+    await tab.goto(link, { waitUntil: "commit", timeout: 10000 }).catch(() => {});
+    const deadline = Date.now() + 10000;
+    while (!target && !tab.isClosed() && Date.now() < deadline) await new Promise((r) => setTimeout(r, 250));
+  } finally {
+    await tab.close().catch(() => {});
+  }
+  return target ?? link;
+}
+
 const searchUrl = (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q)}&hl=en`;
 
 export default async function (pi: ExtensionAPI) {
@@ -160,7 +199,11 @@ export default async function (pi: ExtensionAPI) {
                 h3.querySelector("a") ||
                 h3.parentElement?.closest("a");
               if (!a || !a.href || !a.href.startsWith("http")) continue;
-              if (a.href.includes("google.com")) continue;
+              // Google's own links are skipped, except its result redirects:
+              // /goto?url=<opaque> (since 2026) and the older /url?q=<real URL>.
+              const u = new URL(a.href);
+              const isGoogle = /(^|\.)google\.[a-z.]+$/.test(u.hostname);
+              if (isGoogle && u.pathname !== "/goto" && u.pathname !== "/url") continue;
               if (seen.has(a.href)) continue;
               seen.add(a.href);
 
@@ -182,8 +225,11 @@ export default async function (pi: ExtensionAPI) {
             return out;
           });
 
-          const formattedResults = results
-            .slice(0, 5)
+          // Turn Google's result redirects into the real URLs (see resolveRedirect).
+          const top = results.slice(0, 5);
+          for (const r of top) r.link = await resolveRedirect(context, page, r.link);
+
+          const formattedResults = top
             .map((r) => `${r.title}\n${r.link}\n${r.snippet}\n`)
             .join("\n---\n");
 

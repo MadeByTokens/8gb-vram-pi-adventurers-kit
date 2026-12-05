@@ -40,9 +40,17 @@ none), runs one Google query, and closes it. Three problems dominate:
   Confirmed 2026-12-04: after one unblock, invisible searches got results again.
 - **Surviving Google's churning HTML.** Class names change constantly, so extraction
   anchors on the **stable structure**: every organic result is an `<h3>` tied to a
-  link. For each `<h3>` it finds the associated `http` anchor (skipping `google.com`
-  links, de-duping by href), then walks up to 8 parents looking for a clamped-text
-  snippet `div` — stopping before it spans into the next result.
+  link. For each `<h3>` it finds the associated `http` anchor (skipping Google's own
+  links except its result redirects, de-duping by href), then walks up to 8 parents
+  looking for a clamped-text snippet `div` — stopping before it spans into the next result.
+- **Getting the real URLs.** Since 2026 every result links to an opaque Google redirect,
+  `/goto?url=…`; the page holds only a shortened breadcrumb (`https://corrode.dev › Blog`).
+  Skipping google.com links therefore threw every result away ("No results found", fixed
+  2026-12-04). Each of the top 5 is resolved one at a time: a plain request usually gets a
+  302 with the real URL; when Google answers with its "Verifying your request" page instead
+  (parallel requests trigger it), the link is opened in a tab where that check runs like
+  for a click, and the tab is closed as the navigation leaves Google, before the site's
+  page loads. A search takes about 12–13 s.
 
 ## Caveats
 
