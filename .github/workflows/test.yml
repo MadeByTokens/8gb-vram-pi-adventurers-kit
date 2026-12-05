@@ -15,6 +15,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # fetch-page's tests launch Playwright's headless Chromium (on a data: URL, no network).
+      # fetch-page's tests drive a real browser against a local server (no internet). No Xvfb
+      # here, so it runs headless; the runner's Google Chrome is used if present.
       - run: npx playwright install --with-deps chromium
       - run: ./run-tests.sh

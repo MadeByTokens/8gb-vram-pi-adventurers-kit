@@ -1,8 +1,17 @@
-// Tests fetch-page: pure text cleanup/pagination, the tool's URL validation, and
-// a real Playwright extraction against a data: URL (no network).
+// Tests fetch-page: pure text cleanup/pagination, the tool's URL validation, and the
+// real tool end to end (web-search's browser setup) against a local HTTP server.
+// The browser profile goes to a temp dir, never the real ~/.cache/pi-web-search.
 // Run from pi-extensions/: node --experimental-strip-types fetch-page/test.mjs
-import { collapseText, paginate, formatPage } from "./clean.ts";
-import factory, { launchError } from "./index.ts";
+import { mkdtempSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+const tmp = mkdtempSync(join(tmpdir(), "fetch-page-test-"));
+process.env.PI_WEB_SEARCH_PROFILE = join(tmp, "profile"); // before core.ts loads
+const { collapseText, paginate, formatPage } = await import("./clean.ts");
+const { default: factory, launchError, isChallenge } = await import("./index.ts");
+const core = await import("../web-search/core.ts");
 
 let pass = 0, fail = 0;
 const ok = (name, cond) => { if (cond) { pass++; console.log(`  ✓ ${name}`); } else { fail++; console.log(`  ✗ ${name}`); } };
@@ -39,6 +48,11 @@ ok("includes title + url", out.includes("# Title") && out.includes("https://x.co
 ok("includes continuation hint", out.includes("offset=50"));
 ok("no hint on last page", !formatPage("https://x.com", "T", paginate(text, 100, 50)).includes("offset="));
 
+console.log("isChallenge:");
+ok("Cloudflare title is a challenge", isChallenge("Just a moment...", "https://x.com/"));
+ok("Cloudflare token in URL is a challenge", isChallenge("", "https://x.com/q?__cf_chl_rt_tk=abc"));
+ok("a normal page is not", !isChallenge("Why is processing a sorted array faster?", "https://x.com/q/1"));
+
 console.log("launchError:");
 ok("missing Chromium names the install command",
   launchError(new Error("browserType.launch: Executable doesn't exist at /x\nLooks like Playwright...")).includes("npx playwright install chromium"));
@@ -55,7 +69,12 @@ const run = async () => {
   let r = await tool.execute("t", { url: "not-a-url" });
   ok("rejects non-http URL with teaching error", r.isError && r.content[0].text.includes("fetch_page("));
 
-  // real browser extraction against a data: URL — no network needed
+  ok("profile comes from PI_WEB_SEARCH_PROFILE", core.PROFILE_DIR === process.env.PI_WEB_SEARCH_PROFILE);
+
+  r = await tool.execute("t", { url: "http://127.0.0.1:9/" }, undefined); // closed port → error path
+  ok("unreachable http URL returns a clean error", r.isError && r.content[0].text.includes("Could not fetch"));
+
+  // the real tool, end to end, against a local page (no internet)
   const html = `<!doctype html><html><head><title>My Article</title></head>
     <body>
       <nav>HOME ABOUT CONTACT</nav>
@@ -63,35 +82,34 @@ const run = async () => {
       <article><h1>Heading</h1><p>The quick brown fox jumps.</p><p>Second paragraph here.</p></article>
       <footer>copyright junk</footer>
     </body></html>`;
-  const dataUrl = "data:text/html," + encodeURIComponent(html);
-  r = await tool.execute("t", { url: "http://localhost/" }, undefined); // will fail-fast (no server) → error path
-  ok("unreachable http URL returns a clean error", r.isError && r.content[0].text.includes("Could not fetch"));
-
-  // Now drive the real extractor via a data: URL by monkeypatching is overkill;
-  // instead validate extraction by launching the same path with a data URL.
-  // The tool only accepts http(s); for the extraction test we bypass validation
-  // by calling with a blob/data through a tiny in-test fetch using Playwright directly.
-  const { chromium } = await import("playwright");
-  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox", "--disable-setuid-sandbox"] });
+  let ua = "";
+  const server = createServer((req, res) => { ua = req.headers["user-agent"] || ""; res.setHeader("content-type", "text/html"); res.end(html); });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
   try {
-    const page = await browser.newPage();
-    await page.goto(dataUrl, { waitUntil: "domcontentloaded" });
-    const EXTRACT = `(() => {
-      const drop = ['script','style','noscript','nav','header','footer','aside','svg','form','iframe','button'];
-      const root = document.querySelector('article, main, [role="main"]') || document.body;
-      const clone = root.cloneNode(true);
-      for (const sel of drop) clone.querySelectorAll(sel).forEach(n => n.remove());
-      return { title: document.title || '', text: clone.innerText || '' };
-    })()`;
-    const { title, text } = await page.evaluate(EXTRACT);
-    const clean = collapseText(text);
-    ok("extracts article title", title === "My Article");
-    ok("keeps article body text", clean.includes("quick brown fox") && clean.includes("Second paragraph"));
-    ok("strips script content", !clean.includes("tracking pixel"));
-    ok("strips nav + footer", !clean.includes("ABOUT") && !clean.includes("copyright junk"));
+    const url = `http://127.0.0.1:${server.address().port}/`;
+    r = await tool.execute("t", { url }, undefined);
+    const out = r.content[0].text;
+    ok("fetches the page", !r.isError);
+    ok("extracts article title", out.includes("# My Article"));
+    ok("keeps article body text", out.includes("quick brown fox") && out.includes("Second paragraph"));
+    ok("strips script content", !out.includes("tracking pixel"));
+    ok("strips nav + footer", !out.includes("ABOUT") && !out.includes("copyright junk"));
+    if (spawnSync("sh", ["-c", "command -v Xvfb"]).status === 0) {
+      ok("runs headed on Xvfb (no 'Headless' in the User-Agent)", ua !== "" && !/Headless/.test(ua));
+    } else {
+      console.log("  - Xvfb not installed: headless fallback, User-Agent check skipped");
+    }
+
+    // shares web_search's queue: a fetch waits while the profile is in use
+    let order = [];
+    const hold = core.exclusive(async () => { await new Promise((d) => setTimeout(d, 200)); order.push("search"); });
+    const fetched = tool.execute("t", { url }, undefined).then(() => order.push("fetch"));
+    await Promise.all([hold, fetched]);
+    ok("waits for web_search's browser (shared profile queue)", order.join(",") === "search,fetch");
   } finally {
-    await browser.close();
+    server.close();
   }
+  rmSync(tmp, { recursive: true, force: true });
 
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

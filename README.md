@@ -102,7 +102,7 @@ for the full write-up; test counts are the standalone `test.mjs` assertions.
 | Extension | What it does | Tests |
 |-----------|--------------|------:|
 | [`web-search`](web-search/) | Google search through Chrome on an invisible display; `/web-search-unblock` when Google asks for its human check | 48 |
-| [`fetch-page`](fetch-page/) | Readable-text page fetcher — closes the search→read loop | 25 |
+| [`fetch-page`](fetch-page/) | Readable-text page fetcher on web-search's browser — closes the search→read loop | 32 |
 | [`verified-edits`](verified-edits/) | Auto-runs the cheapest checker after every edit; appends errors in-band | 11 |
 | [`symbols`](symbols/) | `get_symbols`/`find_symbol` outlines instead of whole-file reads | 30 |
 | [`loop-breaker`](loop-breaker/) | Nudge after 3 identical failing tool calls | 15 |
@@ -119,8 +119,8 @@ for the full write-up; test counts are the standalone `test.mjs` assertions.
 | [`thinking-router`](thinking-router/) | Routes the per-turn thinking budget by input difficulty (engine-level energy lever) | 14 |
 | [`advisor`](advisor/) | On-demand review by a stronger external agent that sees the whole session | 45 |
 
-All complete and green via **`./run-tests.sh` — 574 checks** (the per-extension counts above
-sum to 555; the other 19 are install-flow and shared-marker checks). CI runs the same script
+All complete and green via **`./run-tests.sh` — 581 checks** (the per-extension counts above
+sum to 562; the other 19 are install-flow and shared-marker checks). CI runs the same script
 on every push. `web-search`'s tests are offline; its live
 check against Google is `web-search/test-final.mjs`. `goal` is the only
 one that *drives* the agent (`sendUserMessage` from `agent_end`) — validate that

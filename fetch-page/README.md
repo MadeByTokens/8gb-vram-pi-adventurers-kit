@@ -13,17 +13,22 @@ This closes the search→read loop.
   one huge line, and a line cap alone once let a 233 KB PyPI JSON (~146K tokens) fill
   a 16K context in one call.
 
-Needs Playwright's Chromium (`npx playwright install chromium`, done by `./setup.sh`).
-If it is missing, the tool returns an error naming that command instead of failing.
+Needs `web-search` installed next to it (it uses its browser code), and Google Chrome or
+Playwright's Chromium (`npx playwright install chromium`, done by `./setup.sh`). If neither
+browser is there, the tool returns an error naming the fix instead of failing.
 
 ## How it works
 
-- Its own headless Playwright Chromium, made to look like a normal browser: a UA built
-  from `browser.version()` without the "Headless" marker,
-  `--disable-blink-features=AutomationControlled`, and `navigator.webdriver` hidden, so
-  pages don't bot-block the fetch. (`web-search` no longer works this way: it uses a
-  saved Chrome profile instead.) Detects Google's `/sorry/` block
-  page and reports it cleanly.
+- **Same browser as [`web-search`](../web-search/)**, imported from `web-search/core.ts`:
+  the installed Google Chrome with the saved profile `~/.cache/pi-web-search`, headed on
+  a private Xvfb display (headless if Xvfb is missing), no unusual flags. A headless
+  browser with a fresh profile gets bot-blocked at random; this one looks like a normal
+  browser. Both tools share one queue (kept on `globalThis`, since pi gives each
+  extension its own module copy), because Chrome allows one process per profile.
+- **Bot-check pages.** A Cloudflare-style interstitial ("Just a moment...") is waited out
+  for up to 15 s; a real browser usually passes it in a few seconds (Stack Overflow took
+  ~4 s on 2026-12-05; the old headless setup never got past it). A Google block page is
+  reported with the `/web-search-unblock` hint.
 - In-page extraction prefers `<article>`/`<main>`/`[role=main]`, drops
   `script/style/noscript/nav/header/footer/aside/svg/form/iframe/button`, and returns
   `innerText`. `collapseText` then tidies whitespace and `paginate` slices it.
@@ -37,6 +42,8 @@ evaluates a string as an *expression* — so it must be a self-invoking IIFE
 
 ## Limitations
 
+- Because the profile is shared, a fetch waits while a search is running, and the
+  sites you fetch see the profile's cookies.
 - JS-app pages that render after `domcontentloaded`, PDFs, and login-walled content
   won't extract well — the tool says so rather than returning garbage.
 - No Readability-grade boilerplate removal; the main-region heuristic is good enough
@@ -48,7 +55,9 @@ evaluates a string as an *expression* — so it must be a self-invoking IIFE
 node --experimental-strip-types fetch-page/test.mjs
 ```
 
-25 assertions: whitespace cleanup, pagination/offset/continuation, URL validation,
-and a **real Playwright extraction** against a `data:` URL (no network) proving
-article text is kept while script/nav/footer are stripped. Verified live against
-google.com and wikipedia.org.
+32 assertions: whitespace cleanup, pagination/offset/continuation, URL validation,
+the launch-error and bot-check helpers, and the **real tool end to end** on web-search's
+browser against a local HTTP server (no internet; the profile goes to a temp dir via
+`PI_WEB_SEARCH_PROFILE`): article text kept, script/nav/footer stripped, headed on Xvfb
+when it is installed, and waiting its turn in the shared queue. Verified live on
+2026-12-05 against wikipedia.org, reuters.com and stackoverflow.com (Cloudflare check).

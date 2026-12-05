@@ -29,8 +29,8 @@ else
   echo "[1/4] npm deps present."
 fi
 
-# 2. Playwright's Chromium (fetch-page always uses it; web-search uses it when Google
-#    Chrome is not installed at /opt/google/chrome). Idempotent: a no-op when present.
+# 2. Playwright's Chromium: web-search and fetch-page use it when Google Chrome is not
+#    installed at /opt/google/chrome. Idempotent: a no-op when present.
 echo "[2/4] Playwright Chromium (for fetch-page / web-search)…"
 ( cd "$SRC" && npx playwright install chromium )
 

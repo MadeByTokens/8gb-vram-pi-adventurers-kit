@@ -9,7 +9,8 @@ export const SYSTEM_CHROME = "/opt/google/chrome/chrome";
 export const CACHE_DIR = join(homedir(), ".cache");
 // Google lets an automated search through when the profile has passed its human check
 // once (it keeps a cookie for that). /web-search-unblock opens this profile for that.
-export const PROFILE_DIR = join(CACHE_DIR, "pi-web-search");
+// fetch-page uses the same profile. PI_WEB_SEARCH_PROFILE: tests point this elsewhere.
+export const PROFILE_DIR = process.env.PI_WEB_SEARCH_PROFILE || join(CACHE_DIR, "pi-web-search");
 // PI_WEB_SEARCH_BLOCK_FILE: tests point this elsewhere so they never touch the real flag.
 export const BLOCK_FILE = process.env.PI_WEB_SEARCH_BLOCK_FILE || join(CACHE_DIR, "pi-web-search-blocked.json");
 // While flagged, searches answer at once instead of hitting Google again; one retry an hour.
@@ -19,11 +20,14 @@ export const UNBLOCK_HINT =
   "Ask the user to run /web-search-unblock in pi and solve Google's check in the window it opens, then search again.";
 
 // One saved profile means one Chrome at a time: every launch goes through this queue.
-let queue: Promise<void> = Promise.resolve();
+// It lives on globalThis because pi loads each extension with its own module copy
+// (jiti, moduleCache: false): web_search and fetch_page must still share one queue.
+const QUEUE_KEY = Symbol.for("pi-web-search.profile-queue");
+const g = globalThis as unknown as Record<symbol, Promise<void> | undefined>;
 export async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
-  const prev = queue;
+  const prev = g[QUEUE_KEY] ?? Promise.resolve();
   let release!: () => void;
-  queue = new Promise<void>((r) => (release = r));
+  g[QUEUE_KEY] = new Promise<void>((r) => (release = r));
   await prev;
   try { return await fn(); } finally { release(); }
 }
