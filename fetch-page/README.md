@@ -53,6 +53,9 @@ evaluates a string as an *expression* — so it must be a self-invoking IIFE
 
 - Sites you fetch see this profile's cookies from earlier fetches (that is what lets a
   passed check stick).
+- `localhost` and private-network URLs are allowed on purpose (local docs, dev servers).
+  The model can read anything this machine can reach over HTTP, so treat its output
+  accordingly.
 - JS-app pages that render after `domcontentloaded`, PDFs, and login-walled content
   won't extract well — the tool says so rather than returning garbage.
 - No Readability-grade boilerplate removal; the main-region heuristic is good enough
